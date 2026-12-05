@@ -546,7 +546,7 @@ function App() {
     const [pay, setPay] = useState('card');
     const [rs, setRs] = useState({});
     const [prop, setProp] = useState({});
-    const [me, setMe] = useState({ craft: 'plumber', bio: CM[0].bio[L_], work: CM[0].work });
+    const [me, setMe] = useState({ craft: 'plumber', bio: '', work: [] });
     const fmt = d => d.toLocaleDateString(lang === 'ar' ? 'ar-MA' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     const activate = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); setSub({ on: true, exp: d, used: true }); say(t('active')); setTab('feed'); };
     const upl = e => { const u = [...e.target.files].map(f => URL.createObjectURL(f)); return u; };
@@ -1086,4 +1086,4 @@ function Shell({ children, lang, setLang, onMenu, bare }) {
 ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App, null));
 </script>
 </body>
-  </html>
+</html>
