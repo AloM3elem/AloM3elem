@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>صنايعي · Sanaï3i</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{g:'#0f7a4b',gd:'#0a5a37',gl:'#e6f4ec',o:'#f28c28',ol:'#fff1e0'}}}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+body{font-family:'Cairo',system-ui,sans-serif;background:#e9efe9;margin:0}
+.pop{animation:pop .3s ease both}@keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.leaflet-container{font-family:inherit}
+html.dark{color-scheme:dark}
+html.dark body{background:#070d0a;color:#e8efe9}
+html.dark .bg-white{background-color:#1b2822}
+html.dark .bg-\[\#f6faf7\]{background-color:#0f1a14}
+html.dark .bg-\[\#f2f1ed\],html.dark .bg-gray-100{background-color:#26352d}
+html.dark .bg-gray-200{background-color:#2d3d34}
+html.dark .bg-gray-300{background-color:#3d4d43}
+html.dark .bg-gl{background-color:#1f3a2d}
+html.dark .bg-ol{background-color:#3a2a14}
+html.dark .text-gd{color:#8fe0b4}
+html.dark .text-gray-400,html.dark .text-gray-500,html.dark .text-gray-600,html.dark .text-gray-700{color:#a9b8ae}
+html.dark .\!text-gray-700{color:#d5e3da!important}
+html.dark .border,html.dark .border-b,html.dark .border-t,html.dark .border-gray-100{border-color:#2f4036}
+html.dark .border-gl{border-color:#1f3a2d}
+html.dark input,html.dark textarea,html.dark select{background:#26352d;color:#e8efe9;border-color:#3b4a41}
+html.dark ::placeholder{color:#7f9186}
+html.dark .leaflet-container{background:repeating-linear-gradient(0deg,transparent 0 38px,#22332a 38px 42px),repeating-linear-gradient(90deg,transparent 0 58px,#22332a 58px 62px),#162520!important}
+html.dark .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.9) saturate(.8)}
+
+</style>
+<script>window.addEventListener('error',function(e){var d=document.createElement('pre');d.style.cssText='position:fixed;z-index:99999;left:0;right:0;bottom:0;max-height:40%;overflow:auto;margin:0;padding:8px;background:#b91c1c;color:#fff;font:11px monospace;white-space:pre-wrap';d.textContent='ERROR: '+e.message;document.body.appendChild(d);});</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef} = React;
+
+/* ============ i18n: [arabic (Darija flavour), french] — add a language by adding a 3rd item ============ */
+const D = {
+  app:['صنايعي','Sanaï3i'], tag:['الصنايعي لي خاصك، بثمن لي بغيتي','Le bon artisan, au prix que vous fixez'],
+  pick:['شنو نتا؟','Vous êtes ?'], client:['كليان — خاصني صنايعي','Client — je cherche un artisan'], craftsman:['صنايعي — بغيت الخدمة','Artisan — je cherche des clients'],
+  demo:['نسخة تجريبية','Version démo'], switch:['بدّل الدور','Changer de rôle'],
+  newReq:['طلب جديد','Nouvelle demande'], craft:['الحرفة','Métier'], desc:['وصف المشكل','Décrivez le problème'],
+  descPh:['مثلا: الما كيتسرب من تحت الحوض...','Ex : fuite d\'eau sous l\'évier...'], photos:['صور (اختياري)','Photos (optionnel)'], addPh:['زيد صورة','Ajouter'],
+  price:['شحال باغي تخلص؟','Votre prix proposé'], when:['فوقتاش؟','Quand ?'], now:['دابا','Maintenant'], sched:['موعد محدد','Planifié'],
+  inspect:['معاينة أولا','Inspection d\'abord'], inspectHint:['الصنايعي كيقترح ثمن المعاينة','L\'artisan propose un prix de visite'],
+  send:['صيفط الطلب','Envoyer la demande'], nearby:['صنايعية قريبين منك','Artisans près de vous'],
+  offers:['العروض','Offres'], waiting:['كنتسناو العروض...','En attente d\'offres...'], noReq:['ما كاين حتى طلب. دير واحد!','Aucune demande. Créez-en une !'],
+  accept:['قبل','Accepter'], decline:['رفض','Refuser'], km:['كلم','km'], mad:['درهم','MAD'], inspPrice:['معاينة','Visite'],
+  reviews:['تقييم','avis'], verified:['موثّق','Vérifié'], years:['سنوات الخبرة','ans d\'expérience'], gallery:['خدمات سابقة','Réalisations'], reviewsT:['آراء الكليان','Avis clients'],
+  chat:['الدردشة','Chat'], call:['اتصل','Appeler'], typeMsg:['كتب رسالة...','Écrire un message...'], noChat:['قبل عرض باش تبدا الدردشة','Acceptez une offre pour discuter'],
+  done:['الخدمة تدارت ✔','Travail terminé ✔'], rate:['قيّم الخدمة','Évaluez le service'], comment:['كتب رأيك...','Votre commentaire...'], submit:['صيفط التقييم','Envoyer l\'avis'],
+  thanks:['شكرا على التقييم!','Merci pour votre avis !'], onlyConfirmed:['التقييم كيتفتح غير من بعد خدمة مؤكدة','Avis possible uniquement après un travail confirmé'],
+  requests:['الطلبات','Demandes'], sub:['الاشتراك','Abonnement'], me:['البروفيل','Profil'], back:['رجوع','Retour'],
+  locked:['اشتراكك موقوف: ما كتظهرش فالخريطة وما كتوصلكش الطلبات','Abonnement inactif : invisible sur la carte, aucune demande reçue'],
+  perMonth:['درهم / شهر','MAD / mois'], free:['الشهر الأول فابور 🎁','1er mois gratuit 🎁'], payWith:['طريقة الأداء','Moyen de paiement'],
+  startFree:['بدا الشهر المجاني','Démarrer le mois gratuit'], payNow:['خلّص 30 درهم','Payer 30 MAD'], expires:['كينتهي فـ','Expire le'], active:['اشتراك مفعّل','Abonnement actif'],
+  stop:['وقف الاشتراك (ديمو)','Arrêter (démo)'], visible:['كتظهر فالخريطة 🟢','Visible sur la carte 🟢'],
+  acceptPrice:['قبل الثمن','Accepter le prix'], propose:['اقترح ثمن آخر','Proposer un autre prix'], sendOffer:['صيفط','Envoyer'], sent:['تصيفط العرض ✔','Offre envoyée ✔'], accepted:['تقبل ✔','Accepté ✔'],
+  clientPrice:['ثمن الكليان','Prix client'], bio:['نبذة عنك','Votre présentation'], addWork:['زيد صور ديال خدمتك','Ajouter des photos de travaux'], save:['حفظ','Enregistrer'],
+  c_plumber:['سبّاك','Plombier'], c_electrician:['كهربائي','Électricien'], c_carpenter:['نجّار','Menuisier'], c_painter:['صبّاغ','Peintre'],
+  card:['بطاقة بنكية','Carte bancaire'], cih:['CIH Pay','CIH Pay'], cash:['Cash Plus','Cash Plus'], waf:['Wafacash','Wafacash'], msgHi:['السلام، شكرا على الثقة. أنا جاي فالطريق 🚗','Bonjour, merci ! Je suis en route 🚗'],
+  reply:['واخا، مفهوم 👍','D\'accord, compris 👍'], experience:['خبرة','Expérience'], ask:['اطلب','Demander'], myAcct:['حسابي كصنايعي','Mon compte artisan'], craftLogin:['دخول / تسجيل الصنايعي','Espace artisan'], phoneAsk:['رقم الهاتف ديالك','Votre numéro'], phoneWhy:['كنطلبوه غير باش الصنايعي يتواصل معاك. ما كيتبينش للعموم.','Utilisé uniquement pour être contacté. Jamais affiché publiquement.'], cont:['تابع','Continuer'], cancel:['إلغاء','Annuler'], noCraft:['ما كاين حتى صنايعي فهاد الحرفة دابا','Aucun artisan pour ce métier'], appearance:['المظهر','Apparence'], appHint:['الوضع الداكن مريح للعينين وكيوفر البطارية','Le mode sombre repose les yeux et économise la batterie'], light:['فاتح','Clair'], dark:['داكن','Sombre'], sysDef:['حسب النظام','Par défaut du système'], chatWith:['دردش معاه','Discuter'], callHim:['اتصل بيه','Appeler'], msgHi2:['السلام! كيفاش نقدر نعاونك؟','Bonjour ! Comment puis-je vous aider ?'], searchBar:['شنو المشكل؟ وبشحال؟','Quel problème & quel prix ?'], nearest:['الأقرب فكل حرفة','Le plus proche par métier'],
+  home:['الرئيسية','Accueil'], history:['سجل الطلبات','Historique'], current:['طلبي الحالي','Ma demande'], settings:['الإعدادات','Paramètres'], support:['الدعم','Support'], profile:['البروفيل','Profil'],
+  notif:['الإشعارات','Notifications'], langT:['اللغة','Langue'], contact:['تواصل معنا','Contactez-nous'], faq:['أسئلة متكررة','Questions fréquentes'], completed:['مكتملة','Terminée'],
+  name:['الاسم','Nom'], phone:['رقم الهاتف','Téléphone'], modeCraft:['وضع الصنايعي','Mode artisan'], modeClient:['وضع الكليان','Mode client'],
+  becomeCraft:['سجّل كصنايعي','Devenir artisan'], regTitle:['تسجيل الصنايعي','Inscription artisan'], regHint:['سجّل دابا والشهر الأول فابور 🎁','Inscrivez-vous : 1er mois offert 🎁'], city:['المدينة','Ville'], expY:['سنوات الخبرة','Années d’expérience'], regBtn:['سجّل دابا','S’inscrire'],
+  regOk:['تسجلتي بنجاح! فعّل الاشتراك باش تبدا','Inscription réussie ! Activez l’abonnement'], noRev:['ما كاين حتى تقييم بعد','Aucun avis pour le moment'], newB:['جديد','Nouveau']
+};
+const CRAFTS = [{id:'plumber',ic:'🚰'},{id:'electrician',ic:'⚡'},{id:'carpenter',ic:'🪚'},{id:'painter',ic:'🎨'}];
+
+/* ============ mock data ============ */
+const av = n => `https://i.pravatar.cc/200?img=${n}`;
+const wk = (id,i) => `https://picsum.photos/seed/sn${id}w${i}/320/220`;
+const mk = (id,craft,ar,fr,rating,nrev,dist,exp,ver,lat,lng,img) => ({id,craft,name:[ar,fr],rating,nrev,dist,exp,ver,lat,lng,photo:av(img),
+  bio:['خدام مزيان، كنحترم الوقت والثمن. خدمة نقية وضمان على الخدمة.','Travail soigné, ponctuel et prix honnêtes. Garantie sur les interventions.'], work:[0,1,2,3].map(i=>wk(id,i))});
+let CM = [
+ mk(1,'plumber','ياسين العلمي','Yassine Alami',4.9,128,6,9,1,33.5805,-7.6010,12),
+ mk(2,'plumber','عبد الله بنعلي','Abdellah Benali',4.6,74,6.8,5,1,33.5650,-7.5800,33),
+ mk(3,'plumber','حمزة الإدريسي','Hamza Idrissi',4.3,31,7.5,2,0,33.5900,-7.6200,52),
+ mk(4,'electrician','رشيد التازي','Rachid Tazi',4.8,203,1,12,1,33.5740,-7.5950,15),
+ mk(5,'electrician','سعيد الفاسي','Said Fassi',4.5,66,2.9,6,1,33.5560,-7.6100,60),
+ mk(6,'electrician','مراد الصنهاجي','Mourad Sanhaji',4.2,19,4.4,1,0,33.6010,-7.5700,68),
+ mk(7,'carpenter','كريم بناني','Karim Bennani',4.7,92,3,15,1,33.5870,-7.5650,18),
+ mk(8,'carpenter','أيوب الرحماني','Ayoub Rahmani',4.4,41,4.2,4,0,33.5500,-7.5900,59),
+ mk(9,'painter','خالد الشرقاوي','Khalid Charkaoui',4.8,155,2,11,1,33.5950,-7.6050,14),
+ mk(10,'painter','نبيل المنصوري','Nabil Mansouri',4.1,27,3.5,3,0,33.5620,-7.5600,70)];
+const POOL = [
+ ['فاطمة الزهراء',5,['خدمة نقية وسريعة، الله يعطيه الصحة','Travail propre et rapide, merci !']],
+ ['محمد أمين',5,['جا فالوقت وخدم بمهارة','Arrivé à l\'heure, très pro.']],
+ ['سلمى',4,['خدمة مزيانة والثمن معقول','Bon service, prix correct.']],
+ ['عمر',4,['مزيان ولكن تأخر شوية','Bien, un peu de retard.']]];
+const HIST0 = [
+ {craft:'plumber',desc:['تبديل حنفية الحمام','Remplacement du robinet'],price:120,date:new Date(Date.now()-6*864e5),who:['ياسين العلمي','Yassine Alami']},
+ {craft:'painter',desc:['صباغة الصالون','Peinture du salon'],price:900,date:new Date(Date.now()-20*864e5),who:['خالد الشرقاوي','Khalid Charkaoui']}];
+const FAQ = [[['كيفاش كنخلص؟','Comment payer ?'],['الأداء كيكون مباشرة للصنايعي من بعد الخدمة.','Le paiement se fait directement à l’artisan après le service.']],
+ [['واش الصنايعية موثقين؟','Les artisans sont-ils vérifiés ?'],['العلامة ✔ كتعني أن الهوية والخبرة تأكدو.','Le badge ✔ confirme identité et expérience.']]];
+const revsOf = c => [0,1,2].map(i=>POOL[(c.id+i)%4]);
+const REQS = [
+ {id:1,craft:'plumber',desc:['تسرب ديال الما تحت الحوض فالكوزينة','Fuite sous l\'évier de la cuisine'],price:150,dist:1.1,ph:11,who:['سناء','Sanaa']},
+ {id:2,craft:'plumber',desc:['السخان ما كيسخنش مزيان','Chauffe-eau qui ne chauffe plus'],price:200,dist:2.3,ph:22,who:['يوسف','Youssef']},
+ {id:3,craft:'electrician',desc:['الضو كيقطع فالصالون','Coupures de courant au salon'],price:120,dist:1.8,ph:33,who:['ليلى','Leila']}];
+
+/* ============ helpers ============ */
+const Stars = ({v,set,size='text-base'}) => <span className={size}>{[1,2,3,4,5].map(i=>
+  <span key={i} onClick={set?()=>set(i):undefined} className={(i<=Math.round(v)?'text-o':'text-gray-300')+(set?' cursor-pointer text-4xl px-1':'')}>★</span>)}</span>;
+const Btn = ({c='g',...p}) => <button {...p} className={`w-full rounded-2xl py-3.5 font-extrabold text-white text-lg active:scale-95 transition disabled:opacity-40 ${c==='g'?'bg-g':c==='o'?'bg-o':'bg-gray-200 !text-gray-700'} ${p.className||''}`}/>;
+const Card = ({children,className='',...p}) => <div {...p} className={`bg-white rounded-3xl shadow-sm p-4 pop ${className}`}>{children}</div>;
+
+const SOC = [
+ ['https://www.tiktok.com','TikTok',<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5M14 3c.4 2.6 2 4.2 5 4.4" fill="none" strokeWidth="2.6" strokeLinecap="round"/>],
+ ['https://wa.me/212600000000','WhatsApp',<><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" fill="none" strokeWidth="2.2" strokeLinejoin="round"/><path d="M9 8c0 4 3 7 7 7l1.2-1.6-2.2-1.2-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1.2-2.2L9 8z" fill="currentColor" stroke="none"/></>],
+ ['https://www.facebook.com','Facebook',<path d="M14 21v-8h2.8l.5-3.2H14V7.8c0-.9.4-1.6 1.7-1.6h1.7V3.4C17 3.3 16 3.2 15 3.2c-2.5 0-4 1.5-4 4.1v2.5H8.2V13H11v8z" fill="currentColor" stroke="none"/>],
+ ['https://www.instagram.com','Instagram',<><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" strokeWidth="2.4"/><circle cx="12" cy="12" r="4" fill="none" strokeWidth="2.4"/><circle cx="17.2" cy="6.8" r="1.2" fill="currentColor" stroke="none"/></>]];
+const Social = () => <div className="flex justify-around mt-5">{SOC.map(([u,n,g])=><a key={n} href={u} target="_blank" rel="noopener noreferrer" aria-label={n} className="p-2 active:scale-90 transition"><svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor">{g}</svg></a>)}</div>;
+function MapView({list,height=170,full}) {
+  const el = useRef(null);
+  useEffect(()=>{
+    const m = L.map(el.current,{zoomControl:false,attributionControl:false}).setView([33.5731,-7.5898],12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(m);
+    L.circleMarker([33.5731,-7.5898],{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(m);
+    list.forEach(c=>L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<div style="display:flex;flex-direction:column;align-items:center;width:84px"><div style="background:#0f7a4b;color:#fff;border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px">${CRAFTS.find(x=>x.id===c.craft).ic}</div><div style="background:#fff;border-radius:9px;padding:0 6px;font-size:10px;font-weight:700;box-shadow:0 1px 3px #0005;margin-top:1px;white-space:nowrap">${c.dist}km ★${c.rating}</div></div>`,iconSize:[84,46],iconAnchor:[42,15]})}).addTo(m));
+    return ()=>m.remove();
+  },[list.map(c=>c.id).join()]);
+  return <div ref={el} className={(full?'':'rounded-3xl ')+'overflow-hidden z-0'} style={{height,background:'repeating-linear-gradient(0deg,transparent 0 38px,#fff 38px 42px),repeating-linear-gradient(90deg,transparent 0 58px,#fff 58px 62px),#dcebdf'}}/>;
+}
+
+/* ============ Supabase ============ */
+const SB_URL = 'https://zlfphbjkohvurtfggrlf.supabase.co';   // ← paste Project URL here  (https://xxxx.supabase.co)
+const SB_KEY = 'sb_publishable_oH0PA1Th5hzOIyc2uhAk-w_S4AUM-RD';   // ← paste anon / publishable key here (NEVER the service_role key)
+const PAY_INFO = 'خلّص 30 درهم عبر Cash Plus / Wafacash / CIH Pay، ومن بعد صيفط التوصيل ل: واتساب 06XXXXXXXX';
+const sb = (SB_URL && window.supabase) ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+const CITIES = {'الدار البيضاء':[33.5731,-7.5898],'الرباط':[34.0209,-6.8416],'مراكش':[31.6295,-7.9811],'فاس':[34.0331,-5.0003],'طنجة':[35.7595,-5.8340],'أكادير':[30.4278,-9.5981]};
+const hv = (a,b,c,d) => { const r=x=>x*Math.PI/180, dl=r(c-a), dn=r(d-b), h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2; return 12742*Math.asin(Math.sqrt(h)); };
+const np = p => p.replace(/[\s-]/g,'');
+const phoneOk = p => /^\+?[0-9]{9,15}$/.test(np(p));
+const ident = v => v.includes('@') ? v.trim() : np(v).replace(/\D/g,'')+'@phone.sanai3i.app';
+const pubUrl = path => sb.storage.from('work-photos').getPublicUrl(path).data.publicUrl;
+const isActive = r => !!r && r.status==='approved' && !!r.sub_expires_at && new Date(r.sub_expires_at)>new Date();
+const toCM = r => { const h=[...r.id].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7), [la,ln]=CITIES[r.city]||CITIES['الدار البيضاء'];
+  const lat=la+((h%200)-100)/3000, lng=ln+(((h>>8)%200)-100)/3000, rv=r.reviews||[];
+  return {id:r.id,real:1,craft:r.craft,name:[r.full_name,r.full_name],rating:rv.length?+(rv.reduce((a,x)=>a+x.stars,0)/rv.length).toFixed(1):0,nrev:rv.length,
+    dist:+hv(33.5731,-7.5898,lat,lng).toFixed(1),exp:0,ver:1,lat,lng,phone:r.phone,photo:av(h%6+1),bio:[r.bio||'',r.bio||''],work:(r.photos||[]).map(pubUrl),
+    reviews:rv.map(x=>['كليان',x.stars,[x.comment||'',x.comment||'']])}; };
+const inp = 'w-full border rounded-2xl p-3';
+const Err = ({m}) => m ? <div className="bg-red-100 text-red-700 rounded-2xl p-3 text-sm font-bold">{m}</div> : null;
+
+const PRIVACY = [
+ ['شكون كيجمع المعطيات','المسؤول: [اسمك / اسم المشروع] — للتواصل: [بريدك الإلكتروني].'],
+ ['شنو كنجمعو (الحد الأدنى)','الصنايعي: الاسم الكامل، رقم الهاتف، الحرفة، المدينة، نبذة قصيرة، 3 إلى 5 صور ديال الخدمات، والإيميل/كلمة السر ديال الدخول. الكليان: رقم الهاتف غير ملي كيصيفط طلب أو كيخلي تقييم.'],
+ ['علاش','باش يبانو الصنايعية الموافق عليهم للكليان، ويتواصلو معاهم، ونتحكمو فالاشتراك الشهري ونمنعو الغش.'],
+ ['شكون كيشوف المعطيات','الصنايعي الموافق عليه والمشترك كيبان للكليان بالاسم، الحرفة، المدينة، النبذة، الصور، الهاتف والتقييمات. رقم الكليان ما كيبانش للعموم. ما كنبيعو حتى معطيات.'],
+ ['فين كيتخزنو','فخدمة سحابية (Supabase) بحماية Row Level Security.'],
+ ['حقوقك','تقدر تمسح الحساب والمعطيات والصور نهائيا من زر "حذف حسابي ومعطياتي" فصفحة حسابي. الكليان يتواصلو معنا لمسح رقمهم.'],
+ ['ملاحظة قانونية','هاد النص نموذج. قبل الإطلاق الحقيقي عرضو على مختص وشوف التصريح عند CNDP (قانون 09-08).']];
+
+function Register({say,onDone,onPrivacy,toLogin}) {
+  const [f,setF] = useState({name:'',phone:'',email:'',pw:'',craft:'plumber',city:'الدار البيضاء',bio:'',ok:false});
+  const [files,setFiles] = useState([]); const [busy,setBusy] = useState(false); const [err,setErr] = useState('');
+  const set = k => e => setF({...f,[k]:e.target.type==='checkbox'?e.target.checked:e.target.value});
+  const pick = e => { const a=[...e.target.files].filter(x=>x.size<=3e6&&/^image\/(jpeg|png|webp)$/.test(x.type)); if(a.length<e.target.files.length) setErr('كل صورة لازم تكون JPG/PNG/WEBP وأقل من 3MB'); setFiles([...files,...a].slice(0,5)); };
+  const valid = f.name.trim().length>=3 && phoneOk(f.phone) && f.pw.length>=8 && files.length>=3 && f.ok;
+  const go = async () => { setBusy(true); setErr('');
+    try {
+      const {data,error} = await sb.auth.signUp({email:ident(f.email||f.phone),password:f.pw}); if(error) throw error;
+      if(!data.session) throw new Error('خاص تطفي "Confirm email" فإعدادات Supabase (شوف الدليل)');
+      const uid=data.user.id, paths=[];
+      for(const [i,file] of files.entries()){ const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,''); const path=`${uid}/${Date.now()}-${i}.${ext}`;
+        const {error:e}=await sb.storage.from('work-photos').upload(path,file,{contentType:file.type}); if(e) throw e; paths.push(path); }
+      const {error:e2} = await sb.from('craftsmen').insert({id:uid,full_name:f.name.trim(),phone:np(f.phone),craft:f.craft,city:f.city,bio:f.bio.slice(0,300),photos:paths,consent_at:new Date().toISOString()});
+      if(e2) throw e2; say('تسجلتي ✔ الحساب فانتظار الموافقة'); onDone(uid);
+    } catch(e) { setErr(e.message); } setBusy(false); };
+  return <Card className="space-y-3"><h2 className="text-xl font-extrabold">🔧 تسجيل الصنايعي</h2>
+    <input className={inp} placeholder="الاسم الكامل" value={f.name} onChange={set('name')}/>
+    <input className={inp} type="tel" placeholder="رقم الهاتف (06XXXXXXXX)" value={f.phone} onChange={set('phone')}/>
+    <input className={inp} type="email" placeholder="الإيميل (اختياري — إلا خليتيه خاوي تدخل بالهاتف)" value={f.email} onChange={set('email')}/>
+    <input className={inp} type="password" placeholder="كلمة السر (8 حروف على الأقل)" value={f.pw} onChange={set('pw')}/>
+    <div className="grid grid-cols-4 gap-2">{CRAFTS.map(c=><button key={c.id} onClick={()=>setF({...f,craft:c.id})} className={`rounded-2xl py-3 text-xs font-bold ${f.craft===c.id?'bg-g text-white':'bg-gl text-gd'}`}><div className="text-2xl">{c.ic}</div>{D['c_'+c.id][0]}</button>)}</div>
+    <select className={inp} value={f.city} onChange={set('city')}>{Object.keys(CITIES).map(c=><option key={c}>{c}</option>)}</select>
+    <textarea className={inp+' h-20'} maxLength={300} placeholder="نبذة قصيرة على خبرتك" value={f.bio} onChange={set('bio')}/>
+    <div className="font-extrabold">صور ديال خدماتك ({files.length}/5 — 3 على الأقل)</div>
+    <div className="flex gap-2 flex-wrap">{files.map((x,i)=><div key={i} className="relative"><img src={URL.createObjectURL(x)} className="w-16 h-16 rounded-xl object-cover"/><button onClick={()=>setFiles(files.filter((_,j)=>j!==i))} className="absolute -top-2 -end-2 bg-red-600 text-white rounded-full w-6 h-6 text-xs">✕</button></div>)}
+      {files.length<5&&<label className="w-16 h-16 rounded-xl border-2 border-dashed border-g text-g flex items-center justify-center text-2xl cursor-pointer">＋<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={pick}/></label>}</div>
+    <label className="flex items-start gap-3 bg-gl rounded-2xl p-3"><input type="checkbox" checked={f.ok} onChange={set('ok')} className="w-6 h-6 mt-1 accent-green-700"/>
+      <span>كنوافق على <a href="#privacy" onClick={e=>{e.preventDefault();onPrivacy();}} className="text-g underline font-bold">سياسة الخصوصية</a></span></label>
+    <Err m={err}/><Btn c="o" disabled={!valid||busy} onClick={go}>{busy?'...كنصيفطو':'سجّل'}</Btn>
+    <button onClick={toLogin} className="w-full text-g font-bold">عندي حساب؟ دخول</button></Card>; }
+
+function Login({onDone,toReg}) {
+  const [id,setId] = useState(''); const [pw,setPw] = useState(''); const [err,setErr] = useState(''); const [busy,setBusy] = useState(false);
+  const go = async () => { setBusy(true); setErr(''); const {data,error}=await sb.auth.signInWithPassword({email:ident(id),password:pw}); setBusy(false); error?setErr('الإيميل/الهاتف أو كلمة السر غالطين'):onDone(data.user.id); };
+  return <Card className="space-y-3"><h2 className="text-xl font-extrabold">🔐 دخول الصنايعي</h2>
+    <input className={inp} placeholder="الإيميل أو رقم الهاتف" value={id} onChange={e=>setId(e.target.value)}/>
+    <input className={inp} type="password" placeholder="كلمة السر" value={pw} onChange={e=>setPw(e.target.value)}/>
+    <Err m={err}/><Btn disabled={!id||!pw||busy} onClick={go}>دخول</Btn><button onClick={toReg} className="w-full text-g font-bold">ما عندكش حساب؟ سجّل</button></Card>; }
+
+function Account({row,say,onOut}) {
+  const out = async () => { await sb.auth.signOut(); onOut(); };
+  const del = async () => { if(!confirm('واش متأكد؟ الحساب والصور والمعطيات غادي يتمسحو نهائيا.')) return;
+    if(row?.photos?.length) await sb.storage.from('work-photos').remove(row.photos);
+    const {error}=await sb.rpc('delete_my_account'); if(error) return say(error.message); await sb.auth.signOut(); say('تمسح الحساب والمعطيات ✔'); onOut(); };
+  if(!row) return <Card className="space-y-3 text-center"><p>ما كاين حتى ملف صنايعي فهاد الحساب.</p><Btn c="x" onClick={out}>تسجيل الخروج</Btn></Card>;
+  const act=isActive(row), exp=row.sub_expires_at&&new Date(row.sub_expires_at).toLocaleDateString('fr-FR');
+  const msg = row.status==='pending' ? ['⏳','الحساب فانتظار الموافقة. ما غاديش تبان فالخريطة حتى نوافقو عليك.','bg-ol text-o']
+    : row.status==='rejected' ? ['❌','تم رفض الطلب. تواصل معنا إلا بغيتي توضيح.','bg-red-100 text-red-700']
+    : act ? ['✔',`الاشتراك مفعّل حتى ${exp}. كتبان فالخريطة وكتوصلك الطلبات.`,'bg-gl text-gd']
+    : ['🔒',`تمت الموافقة، ولكن الاشتراك موقوف${exp?` (سالا فـ ${exp})`:''}. ما كتبانش وما كتوصلكش الطلبات.`,'bg-ol text-o'];
+  return <div className="space-y-3"><Card className="space-y-2"><div className="flex items-center gap-3"><b className="text-lg flex-1">{row.full_name}</b><span className="text-sm text-gray-500">{CRAFTS.find(c=>c.id===row.craft).ic} {D['c_'+row.craft][0]} · {row.city}</span></div>
+      <div className={`rounded-2xl p-3 font-bold ${msg[2]}`}>{msg[0]} {msg[1]}</div>
+      <div className="grid grid-cols-3 gap-1">{row.photos.map(x=><img key={x} src={pubUrl(x)} className="h-20 w-full object-cover rounded-xl"/>)}</div></Card>
+    {!act && row.status==='approved' && <Card className="space-y-1"><b>💳 الاشتراك: 30 درهم / شهر</b><p className="text-sm text-gray-600">{PAY_INFO}</p></Card>}
+    <Btn c="x" onClick={out}>تسجيل الخروج</Btn>
+    <button onClick={del} className="w-full rounded-2xl py-3.5 font-extrabold text-red-600 border-2 border-red-600">🗑️ حذف حسابي ومعطياتي</button></div>; }
+
+function Admin({say}) {
+  const [ok,setOk] = useState(null); const [em,setEm] = useState(''); const [pw,setPw] = useState(''); const [rows,setRows] = useState([]); const [flt,setFlt] = useState('pending'); const [err,setErr] = useState('');
+  const load = async () => { const {data:a}=await sb.rpc('is_admin'); setOk(!!a); if(a){ const {data}=await sb.from('craftsmen').select('*').order('created_at',{ascending:false}); setRows(data||[]); } };
+  useEffect(()=>{ sb.auth.getSession().then(({data})=>data.session?load():setOk(false)); },[]);
+  const login = async () => { setErr(''); const {error}=await sb.auth.signInWithPassword({email:em.trim(),password:pw}); error?setErr('معلومات خاطئة'):load(); };
+  const call = async (fn,args) => { const {error}=await sb.rpc(fn,args); error?say(error.message):(say('✔'),load()); };
+  const addDays = (r,d) => { const b=r.sub_expires_at&&new Date(r.sub_expires_at)>new Date()?new Date(r.sub_expires_at):new Date(); b.setDate(b.getDate()+d); return b.toISOString(); };
+  if(ok===null) return <p className="text-center py-10">...</p>;
+  if(!ok) return <Card className="space-y-3"><h2 className="text-xl font-extrabold">🛡️ Admin</h2><input className={inp} type="email" placeholder="email" value={em} onChange={e=>setEm(e.target.value)}/><input className={inp} type="password" placeholder="password" value={pw} onChange={e=>setPw(e.target.value)}/><Err m={err}/><Btn onClick={login}>دخول</Btn></Card>;
+  const list = rows.filter(r=>flt==='all'||r.status===flt);
+  return <div className="space-y-3"><div className="flex gap-2 overflow-x-auto">{[['pending','⏳ جديد'],['approved','✔ موافق'],['rejected','❌ مرفوض'],['all','الكل']].map(([k,l])=><button key={k} onClick={()=>setFlt(k)} className={`shrink-0 rounded-full px-4 py-2 font-bold text-sm ${flt===k?'bg-g text-white':'bg-gray-100'}`}>{l} ({k==='all'?rows.length:rows.filter(r=>r.status===k).length})</button>)}</div>
+    {list.length===0&&<Card className="text-center text-gray-500">لا شيء هنا</Card>}
+    {list.map(r=><Card key={r.id} className="space-y-2">
+      <div className="flex justify-between"><b>{r.full_name}</b><span className="text-xs bg-gl text-gd rounded-full px-2 py-1">{r.status}</span></div>
+      <div className="text-sm">{CRAFTS.find(c=>c.id===r.craft).ic} {D['c_'+r.craft][0]} · {r.city} · <a className="text-g font-bold" href={'tel:'+r.phone}>{r.phone}</a></div>
+      {r.bio&&<p className="text-sm text-gray-600">{r.bio}</p>}
+      <div className="grid grid-cols-3 gap-1">{r.photos.map(x=><a key={x} href={pubUrl(x)} target="_blank" rel="noopener"><img src={pubUrl(x)} className="h-20 w-full object-cover rounded-xl"/></a>)}</div>
+      <div className="grid grid-cols-2 gap-2"><Btn onClick={()=>call('admin_set_status',{p_id:r.id,p_status:'approved'})}>✔ موافقة</Btn><Btn c="x" onClick={()=>call('admin_set_status',{p_id:r.id,p_status:'rejected'})}>✖ رفض</Btn></div>
+      {r.status==='approved'&&<div className="bg-ol rounded-2xl p-3 space-y-2"><div className="text-sm font-bold">الاشتراك: {r.sub_expires_at?new Date(r.sub_expires_at).toLocaleDateString('fr-FR'):'غير مفعّل'}</div>
+        <div className="grid grid-cols-2 gap-2"><Btn c="o" onClick={()=>call('admin_set_sub',{p_id:r.id,p_expires:addDays(r,30)})}>+30 يوم</Btn><Btn c="x" onClick={()=>call('admin_set_sub',{p_id:r.id,p_expires:null})}>عطّل</Btn></div>
+        <input type="date" className={inp} onChange={e=>e.target.value&&call('admin_set_sub',{p_id:r.id,p_expires:new Date(e.target.value+'T23:59:59').toISOString()})}/></div>}
+    </Card>)}
+    <Btn c="x" onClick={async()=>{await sb.auth.signOut();setOk(false);}}>خروج</Btn></div>; }
+
+function Chat({conv,me,title,sub,photo,phone,footer,say}) {
+  const [ms,setMs] = useState([]); const [txt,setTxt] = useState(''); const end = useRef(null);
+  const load = async () => { const {data}=await sb.from('messages').select('id,sender_id,body,created_at').eq('conversation_id',conv).order('created_at'); setMs(data||[]); };
+  useEffect(()=>{ load(); const i=setInterval(load,3000); return ()=>clearInterval(i); },[conv]);
+  useEffect(()=>{ end.current&&end.current.scrollIntoView({block:'end'}); },[ms.length]);
+  const send = async () => { const b=txt.trim(); if(!b) return; setTxt(''); const {error}=await sb.from('messages').insert({conversation_id:conv,body:b}); error?say(error.message):load(); };
+  return <div className="flex flex-col h-full">
+    <Card className="flex items-center gap-3 !p-3 mb-2">{photo&&<img src={photo} className="w-12 h-12 rounded-full object-cover"/>}<div className="flex-1 min-w-0"><b className="block truncate">{title}</b>{sub&&<div className="text-xs text-o font-bold truncate">{sub}</div>}</div>
+      {phone&&<a href={'tel:'+phone} className="bg-g text-white rounded-full px-4 py-2 font-bold">📞</a>}</Card>
+    <div className="flex-1 space-y-2 overflow-y-auto">{ms.length===0&&<p className="text-center text-gray-400 py-6">👋</p>}{ms.map(m=><div key={m.id} className={`flex ${m.sender_id===me?'justify-start':'justify-end'}`}><div className={`max-w-[75%] rounded-2xl px-4 py-2 ${m.sender_id===me?'bg-g text-white':'bg-white'}`}>{m.body}</div></div>)}<div ref={end}/></div>
+    <div className="flex gap-2 mt-2"><input value={txt} maxLength={500} onChange={e=>setTxt(e.target.value)} onKeyDown={e=>e.key==='Enter'&&send()} placeholder="كتب رسالة..." className="flex-1 min-w-0 border rounded-2xl px-4 py-3 bg-white"/><button onClick={send} className="bg-g text-white rounded-2xl px-5 text-xl">➤</button></div>
+    {footer}</div>; }
+
+/* ============ App ============ */
+function App() {
+  const [lang,setLang] = useState('ar'); const L_ = lang==='ar'?0:1;
+  const t = k => D[k][L_]; const nm = o => o[L_];
+  const [role,setRole] = useState('client'); const [tab,setTab] = useState('new'); const [view,setView] = useState(null); // view: {k:'profile',c} | {k:'rate'}
+  const [toast,setToast] = useState(''); const [open,setOpen] = useState(false); const [notif,setNotif] = useState(true); const [cp,setCp] = useState({name:'Mustapha',phone:''}); const [hist,setHist] = useState(HIST0); const [reg,setReg] = useState(false); const [rf,setRf] = useState({name:'',phone:'',city:'الدار البيضاء',craft:'plumber',exp:'',bio:''});
+  const say = m => { setToast(m); setTimeout(()=>setToast(''),2200); };
+  useEffect(()=>{document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.lang=lang;},[lang]);
+  const [theme,setTheme] = useState('system');
+  useEffect(()=>{ const mq=window.matchMedia('(prefers-color-scheme: dark)'); const ap=()=>document.documentElement.classList.toggle('dark',theme==='dark'||(theme==='system'&&mq.matches)); ap(); mq.addEventListener('change',ap); return ()=>mq.removeEventListener('change',ap); },[theme]);
+
+  /* supabase state */
+  const [,bump] = useState(0); const [sess,setSess] = useState(null); const [cRow,setCRow] = useState(null); const [showPriv,setShowPriv] = useState(false);
+  const [cphone,setCphone] = useState(''); const [ask,setAsk] = useState(null); const [pv,setPv] = useState(''); const [rq,setRq] = useState([]); const [reqId,setReqId] = useState(null); const [conv,setConv] = useState(null); const [cc,setCc] = useState([]); const [cconv,setCconv] = useState(null);
+  const needPhone = cb => phoneOk(cphone) ? cb(cphone) : setAsk(()=>cb);
+  const loadMine = async uid => { const {data} = await sb.from('craftsmen').select('*').eq('id',uid).maybeSingle(); setCRow(data); };
+  const loadCM = async () => { const {data} = await sb.from('craftsmen').select('*, reviews(stars,comment,created_at)').eq('status','approved').gt('sub_expires_at',new Date().toISOString()); CM=(data||[]).map(toCM); bump(x=>x+1); };
+  useEffect(()=>{ if(!sb){return;} loadCM();
+    sb.auth.getSession().then(({data})=>{ setSess(data.session); if(data.session) loadMine(data.session.user.id); else sb.auth.signInAnonymously(); });
+    const {data:l} = sb.auth.onAuthStateChange((_e,s)=>{ setSess(s); if(s) setTimeout(()=>loadMine(s.user.id),0); else { setCRow(null); setRole('client'); setTimeout(()=>sb.auth.signInAnonymously(),0); } });
+    return ()=>l.subscription.unsubscribe(); },[]);
+  useEffect(()=>{ const h=()=>{ if(location.hash==='#privacy') setShowPriv(true); if(location.hash==='#admin'&&sb) setTab('admin'); }; h(); window.addEventListener('hashchange',h); return ()=>window.removeEventListener('hashchange',h); },[]);
+  useEffect(()=>{ if(!sb||!isActive(cRow)||tab!=='feed') return; let on=1;
+    const f = async () => { const [a,b] = await Promise.all([
+        sb.from('requests').select('id,craft,city,description,price,created_at').eq('craft',cRow.craft).eq('status','open').order('created_at',{ascending:false}).limit(30),
+        sb.from('offers').select('request_id,price').eq('craftsman_id',cRow.id)]); if(!on) return;
+      setRq((a.data||[]).map(r=>({id:r.id,craft:r.craft,desc:[r.description,r.description],price:r.price,dist:+hv(33.5731,-7.5898,...(CITIES[r.city]||CITIES['الدار البيضاء'])).toFixed(1),ph:3,who:['كليان','Client']})));
+      const m={}; (b.data||[]).forEach(o=>m[o.request_id]=t('sent')+` (${o.price} ${t('mad')})`); setRs(x=>({...m,...x})); };
+    f(); const i=setInterval(f,5000); return ()=>{on=0;clearInterval(i);}; },[cRow,tab]);
+  useEffect(()=>{ if(!sb||!cRow||tab!=='chats') return; sb.from('conversations').select('id,created_at,requests(description,price)').eq('craftsman_id',cRow.id).order('created_at',{ascending:false}).then(({data})=>setCc(data||[])); },[cRow,tab]);
+  /* client state */
+  const [req,setReq] = useState({craft:'plumber',desc:'',photos:[],price:150,when:'now',inspect:false});
+  const [sent,setSent] = useState(false); const [offers,setOffers] = useState([]); const timers = useRef([]);
+  const [acc,setAcc] = useState(null); const [pre,setPre] = useState(null); const [msgs,setMsgs] = useState([]); const [txt,setTxt] = useState('');
+  useEffect(()=>{ if(!sb||!reqId||acc) return; let on=1;
+    const f = async () => { const {data}=await sb.from('offers').select('id,price,inspection_price,craftsman_id').eq('request_id',reqId).eq('status','pending');
+      if(on) setOffers((data||[]).map(o=>({id:o.id,c:CM.find(x=>x.id===o.craftsman_id),price:o.price,insp:o.inspection_price})).filter(o=>o.c)); };
+    f(); const i=setInterval(f,3000); return ()=>{on=0;clearInterval(i);}; },[reqId,acc]);
+  const [added,setAdded] = useState({}); // reviews added by real confirmed jobs
+  const [stars,setStars] = useState(5); const [cm,setCm] = useState('');
+  const clearT = () => { timers.current.forEach(clearTimeout); timers.current=[]; };
+  useEffect(()=>clearT,[]);
+
+  const sendReq = (phone) => { if(sb){ clearT(); setOffers([]); setSent(true); setAcc(null); setConv(null); setReqId(null); setTab('offers');
+      (async()=>{ const {data:{session}}=await sb.auth.getSession(); if(!session) await sb.auth.signInAnonymously();
+        const {data,error}=await sb.from('requests').insert({craft:req.craft,city:'الدار البيضاء',description:req.desc,price:req.price,client_phone:np(phone)}).select('id').single();
+        error?say('خطأ: '+error.message):setReqId(data.id); })(); return; }
+    clearT(); setOffers([]); setSent(true); setAcc(null); setTab('offers');
+    CM.filter(c=>c.craft===req.craft).slice(0,5).forEach((c,i)=>{
+      timers.current.push(setTimeout(()=>setOffers(o=>[...o,{c,price:Math.max(30,Math.round(req.price*(0.85+Math.random()*0.4)/5)*5),insp:req.inspect?[40,50,60][i%3]:null}]),2000+i*2800));
+    });
+  };
+  const accept = async o => { if(sb&&o.id){ const {data,error}=await sb.rpc('accept_offer',{p_offer_id:o.id}); if(error) return say(error.message); setConv(data); } clearT(); setAcc(o); setPre(null); setOffers([]); setMsgs([{me:false,t:t('msgHi')}]); setTab('chat'); };
+  const sendMsg = () => { if(!txt.trim())return; setMsgs(m=>[...m,{me:true,t:txt}]); setTxt(''); setTimeout(()=>setMsgs(m=>[...m,{me:false,t:t('reply')}]),1500); };
+  const submitRate = (phone) => { if(sb&&acc.c.real) sb.rpc('leave_review',{p_request_id:reqId,p_stars:stars,p_comment:cm.slice(0,300)}).then(({error})=>{ error?say(error.message):loadCM(); });
+    setAdded(a=>({...a,[acc.c.id]:[[lang==='ar'?'أنت':'Vous',stars,[cm||'👍',cm||'👍']],...(a[acc.c.id]||[])]}));
+    setHist(h=>[{craft:req.craft,desc:req.desc,price:acc.price,date:new Date(),who:acc.c.name},...h]); say(t('thanks')); setView(null); setAcc(null); setPre(null); setSent(false); setMsgs([]); setReqId(null); setConv(null); setCm(''); setStars(5); setTab('new');
+  };
+
+  /* craftsman state */
+  const [sub,setSub] = useState({on:false,exp:null,used:false}); const [pay,setPay] = useState('card');
+  const [rs,setRs] = useState({}); const [prop,setProp] = useState({});
+  const [me,setMe] = useState({craft:'plumber',bio:CM[0].bio[L_],work:CM[0].work});
+  const fmt = d => d.toLocaleDateString(lang==='ar'?'ar-MA':'fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  const activate = () => { const d=new Date(); d.setMonth(d.getMonth()+1); setSub({on:true,exp:d,used:true}); say(t('active')); setTab('feed'); };
+  const upl = e => { const u=[...e.target.files].map(f=>URL.createObjectURL(f)); return u; };
+
+  /* ---------- screens ---------- */
+
+  const Profile = ({c}) => { const rv=[...(added[c.id]||[]),...(c.real?c.reviews:revsOf(c))]; return (
+    <div className="space-y-3">
+      <Card className="text-center"><img src={c.photo} className="w-24 h-24 rounded-full mx-auto object-cover border-4 border-gl"/>
+        <h2 className="text-xl font-extrabold mt-2">{nm(c.name)} {c.ver?<span className="text-xs bg-gl text-g rounded-full px-2 py-1 align-middle">✔ {t('verified')}</span>:null}</h2>
+        <div className="text-gray-500">{CRAFTS.find(x=>x.id===c.craft).ic} {t('c_'+c.craft)}</div>
+        <div className="mt-1"><Stars v={c.rating}/> <b>{c.rating}</b> <span className="text-gray-500 text-sm">({c.nrev+(added[c.id]||[]).length} {t('reviews')})</span></div>
+        {c.exp?<div className="text-sm mt-1 text-g font-bold">{c.exp} {t('years')}</div>:null}<p className="text-sm text-gray-600 mt-2">{nm(c.bio)}</p>
+        <div className="grid grid-cols-2 gap-2 mt-4"><a href={'tel:'+(c.phone||'+212600000000')} className="rounded-2xl py-3.5 font-extrabold text-lg bg-gl text-gd text-center active:scale-95 transition">📞 {t('callHim')}</a><button onClick={()=>startChat(c)} className="rounded-2xl py-3.5 font-extrabold text-lg bg-g text-white active:scale-95 transition">💬 {t('chatWith')}</button></div></Card>
+      <Card><h3 className="font-extrabold mb-2">{t('gallery')}</h3><div className="grid grid-cols-2 gap-2">{c.work.map((w,i)=><img key={i} src={w} className="rounded-2xl w-full h-24 object-cover bg-gray-100"/>)}</div></Card>
+      <Card><h3 className="font-extrabold mb-2">{t('reviewsT')}</h3>{rv.map((r,i)=><div key={i} className="border-b last:border-0 py-2"><div className="flex justify-between text-sm"><b>{r[0]}</b><Stars v={r[1]} size="text-sm"/></div><p className="text-sm text-gray-600">{r[2][L_]}</p></div>)}
+        <p className="text-xs text-gray-400 mt-2">🔒 {t('onlyConfirmed')}</p></Card>
+    </div>);};
+
+  const startChat = c => { if(acc&&acc.c.id===c.id){setTab('chat');setView(null);return;} if(sb&&c.real){ sb.rpc('open_conversation',{p_craftsman_id:c.id}).then(({data,error})=>{ if(error) return say(error.message); setAcc(null); setPre(c); setConv(data); setTab('chat'); setView(null); }); return; }
+    setAcc(null); setPre(c); setReq(r=>({...r,craft:c.craft})); setMsgs([{me:false,t:t('msgHi2')}]); setTab('chat'); setView(null); };
+  const doneJob = async () => { if(sb&&acc.c.real){ const {error}=await sb.rpc('complete_request',{p_request_id:reqId}); if(error) return say(error.message); } setView({k:'rate'}); };
+  const sendOffer = async (r,price) => { if(!sb){ setRs({...rs,[r.id]:t('sent')+` (${price} ${t('mad')})`}); return; }
+    const {error}=await sb.from('offers').insert({request_id:r.id,craftsman_id:cRow.id,price:+price}); if(error) return say(error.message.includes('row-level')?'الطلب سالا ولا وصلو 5 عروض':error.message);
+    setRs(x=>({...x,[r.id]:t('sent')+` (${price} ${t('mad')})`})); };
+  const go = k => { setCconv(null); setTab(k); setView(null); setOpen(false); };
+  const items = role==='client'
+    ? [['new','🏠','home'],...(sent?[[acc?'chat':'offers','🧾','current']]:[]),...(pre&&!acc?[['chat','💬','chat']]:[]),['history','🕘','history'],['cprofile','👤','profile'],...(sb?(cRow?[['account','🔧','myAcct']]:[['login','🔧','craftLogin']]):(reg?[]:[['register','🔧','becomeCraft']])),['settings','⚙️','settings'],['support','💬','support']]
+    : sb ? [['feed','📋','requests'],['chats','💬','chat'],['account','💳','sub'],['settings','⚙️','settings'],['support','💬','support']]
+    : [['feed','📋','requests'],['sub','💳','sub'],['history','🕘','history'],['me','👤','profile'],['settings','⚙️','settings'],['support','💬','support']];
+  const person = role==='client' ? {n:cp.name,r:'5.00 (7)',p:av(3)} : {n:(sb&&cRow?cRow.full_name:rf.name),r:t('newB'),p:av(5)};
+  const flip = () => { if(sb){ if(!cRow){go('login');return;} setOpen(false); setView(null); if(role==='client'){setRole('craft');setTab('feed');}else{setRole('client');setTab('new');} return; } if(role==='client'&&!reg){go('register');return;} clearT(); setOffers([]); setSent(false); setAcc(null); setView(null); setOpen(false); if(role==='client'){setRole('craft');setTab('feed');}else{setRole('client');setTab('new');} };
+  const home = role==='client' && tab==='new' && !view;
+  let body;
+  if(view?.k==='appearance') body = <div><button onClick={()=>setView(null)} className="mb-3 font-bold text-g">← {t('back')}</button>
+    <div className="bg-[#f2f1ed] rounded-3xl p-4 font-bold mb-3">{t('appHint')}</div>
+    <Card className="!p-2">{[['light','light'],['dark','dark'],['system','sysDef']].map(([k,l])=><button key={k} onClick={()=>setTheme(k)} className="w-full flex items-center justify-between px-3 py-4 text-lg font-bold text-start">{t(l)}
+      <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${theme===k?'border-g':'border-gray-400'}`}>{theme===k&&<span className="w-4 h-4 rounded-full bg-g"/>}</span></button>)}</Card></div>;
+  else if(role==='client' && view?.k==='profile') body = <><button onClick={()=>setView(null)} className="mb-3 font-bold text-g">← {t('back')}</button><Profile c={view.c}/></>;
+  else if(role==='client' && view?.k==='rate') body = (
+    <Card className="text-center space-y-3"><img src={acc.c.photo} className="w-20 h-20 rounded-full mx-auto object-cover"/><h2 className="text-xl font-extrabold">{t('rate')}</h2><div>{nm(acc.c.name)}</div>
+      <Stars v={stars} set={setStars}/><textarea value={cm} onChange={e=>setCm(e.target.value)} placeholder={t('comment')} className="w-full border rounded-2xl p-3 h-24"/><Btn onClick={()=>sb&&acc.c.real?submitRate():needPhone(submitRate)}>{t('submit')}</Btn></Card>);
+  else if(sb && tab==='login') body = <Login onDone={uid=>{loadMine(uid);go('account');}} toReg={()=>setTab('register')}/>;
+  else if(sb && tab==='register') body = <Register say={say} onDone={uid=>{loadMine(uid);go('account');}} onPrivacy={()=>setShowPriv(true)} toLogin={()=>setTab('login')}/>;
+  else if(sb && tab==='account') body = <Account row={cRow} say={say} onOut={()=>{setCRow(null);setRole('client');loadCM();go('new');}}/>;
+  else if(sb && tab==='chats') body = cconv ? <Chat conv={cconv.id} me={sess?.user.id} title="كليان" sub={cconv.requests?.description} say={say} footer={<Btn c="x" className="mt-2" onClick={()=>setCconv(null)}>← {t('back')}</Btn>}/>
+    : <div className="space-y-3">{cc.length===0&&<Card className="text-center text-gray-500">ما كاين حتى دردشة بعد</Card>}{cc.map(c=><Card key={c.id} onClick={()=>setCconv(c)} className="cursor-pointer"><b>💬 كليان</b><p className="text-sm text-gray-600">{c.requests?.description||'—'}</p></Card>)}</div>;
+  else if(sb && tab==='admin') body = <Admin say={say}/>;
+  else if(tab==='register') body = <Card className="space-y-3"><h2 className="text-xl font-extrabold">🔧 {t('regTitle')}</h2><div className="bg-ol text-o font-bold rounded-2xl p-3 text-sm">{t('regHint')}</div>
+      <input value={rf.name} onChange={e=>setRf({...rf,name:e.target.value})} placeholder={t('name')} className="w-full border rounded-2xl p-3"/>
+      <input type="tel" value={rf.phone} onChange={e=>setRf({...rf,phone:e.target.value})} placeholder={t('phone')} className="w-full border rounded-2xl p-3"/>
+      <input value={rf.city} onChange={e=>setRf({...rf,city:e.target.value})} placeholder={t('city')} className="w-full border rounded-2xl p-3"/>
+      <div className="font-extrabold">{t('craft')}</div><div className="grid grid-cols-4 gap-2">{CRAFTS.map(c=><button key={c.id} onClick={()=>setRf({...rf,craft:c.id})} className={`rounded-2xl py-3 text-center text-xs font-bold ${rf.craft===c.id?'bg-g text-white':'bg-gl text-gd'}`}><div className="text-2xl">{c.ic}</div>{t('c_'+c.id)}</button>)}</div>
+      <input type="number" value={rf.exp} onChange={e=>setRf({...rf,exp:e.target.value})} placeholder={t('expY')} className="w-full border rounded-2xl p-3"/>
+      <textarea value={rf.bio} onChange={e=>setRf({...rf,bio:e.target.value})} placeholder={t('bio')} className="w-full border rounded-2xl p-3 h-20"/>
+      <Btn c="o" disabled={!rf.name.trim()||!rf.phone.trim()} onClick={()=>{setReg(true);setMe({craft:rf.craft,bio:rf.bio,work:[]});setRole('craft');setTab('sub');say(t('regOk'));}}>{t('regBtn')}</Btn></Card>;
+  else if(tab==='history') body = <div className="space-y-3">{hist.map((h,i)=><Card key={i}>
+      <div className="flex justify-between"><b>{CRAFTS.find(c=>c.id===h.craft).ic} {t('c_'+h.craft)}</b><span className="text-o font-extrabold">{h.price} {t('mad')}</span></div>
+      <p className="text-sm text-gray-600">{typeof h.desc==='string'?h.desc:nm(h.desc)}</p>
+      <div className="flex justify-between text-xs mt-1"><span>{nm(h.who)} · {fmt(h.date)}</span><span className="text-g font-bold">✔ {t('completed')}</span></div></Card>)}</div>;
+  else if(tab==='cprofile') body = <Card className="text-center space-y-3"><img src={av(3)} className="w-24 h-24 rounded-full mx-auto object-cover"/><div><Stars v={5}/> <b>5.00</b> <span className="text-sm text-gray-500">(7)</span></div>
+      <input value={cp.name} onChange={e=>setCp({...cp,name:e.target.value})} placeholder={t('name')} className="w-full border rounded-2xl p-3"/>
+      <input type="tel" value={cp.phone} onChange={e=>setCp({...cp,phone:e.target.value})} placeholder={t('phone')} className="w-full border rounded-2xl p-3"/><Btn onClick={()=>say(t('save')+' ✔')}>{t('save')}</Btn></Card>;
+  else if(tab==='settings') body = <div className="space-y-3">
+      <button onClick={()=>setView({k:'appearance'})} className="w-full bg-white rounded-3xl shadow-sm p-4 flex items-center justify-between font-extrabold text-start">🌓 {t('appearance')}<span className="text-gray-400 text-sm font-bold">{t(theme==='light'?'light':theme==='dark'?'dark':'sysDef')} {lang==='ar'?'‹':'›'}</span></button><Card><div className="font-extrabold mb-2">{t('langT')}</div><div className="grid grid-cols-2 gap-2">{[['ar','العربية'],['fr','Français']].map(([k,n])=><button key={k} onClick={()=>setLang(k)} className={`rounded-2xl py-3 font-bold ${lang===k?'bg-g text-white':'bg-gray-100'}`}>{n}</button>)}</div></Card>
+      <Card className="flex items-center justify-between"><b>🔔 {t('notif')}</b><button onClick={()=>setNotif(!notif)} className={`w-14 h-8 rounded-full relative ${notif?'bg-g':'bg-gray-300'}`}><span className={`absolute top-1 w-6 h-6 bg-white rounded-full ${notif?'end-1':'start-1'}`}/></button></Card></div>;
+  else if(tab==='support') body = <div className="space-y-3"><Card className="space-y-2"><div className="font-extrabold">{t('contact')}</div>
+      <a href="https://wa.me/212600000000" className="block text-center bg-g text-white rounded-2xl py-3 font-bold">WhatsApp</a><a href="tel:+212600000000" className="block text-center bg-gl text-gd rounded-2xl py-3 font-bold">📞 {t('call')}</a></Card>
+      <Card><div className="font-extrabold mb-2">{t('faq')}</div>{FAQ.map(([q,a],i)=><div key={i} className="py-2 border-b last:border-0"><b className="text-sm">{nm(q)}</b><p className="text-sm text-gray-600">{nm(a)}</p></div>)}</Card></div>;
+  else if(role==='client' && tab==='new') { const list = CM.filter(c=>c.craft===req.craft).sort((a,b)=>a.dist-b.dist);
+    body = (<>
+      <div className="absolute inset-0"><MapView list={list} height="100%" full/></div>
+      <button onClick={()=>setOpen(true)} aria-label="menu" className="absolute top-4 start-4 z-[500] w-14 h-14 rounded-full bg-white shadow-lg text-2xl active:scale-95 transition">☰</button>
+      <button onClick={()=>setLang(lang==='ar'?'fr':'ar')} className="absolute top-4 end-4 z-[500] w-12 h-12 rounded-full bg-white shadow-lg text-xs font-extrabold text-gd">{lang==='ar'?'FR':'عربي'}</button>
+      <div className="absolute bottom-0 inset-x-0 z-[500] bg-white rounded-t-3xl shadow-[0_-4px_20px_rgba(0,0,0,.18)] pt-2 pb-[env(safe-area-inset-bottom)] max-h-[64%] flex flex-col">
+        <div className="w-12 h-1.5 bg-gray-300 rounded-full mx-auto mb-2"/>
+        <div className="flex gap-2 overflow-x-auto px-3 pb-2">{CRAFTS.map(c=><button key={c.id} onClick={()=>setReq({...req,craft:c.id})} className={`shrink-0 rounded-xl px-4 py-2 text-center font-bold text-sm transition ${req.craft===c.id?'bg-gl text-gd':''}`}><div className="text-3xl">{c.ic}</div>{t('c_'+c.id)}</button>)}</div>
+        <div className="px-3">
+          {sent && <button onClick={()=>setTab(acc?'chat':'offers')} className="w-full bg-ol text-o font-extrabold rounded-2xl p-3 mb-2 text-start">🧾 {t('current')} ›</button>}
+          <button onClick={()=>setTab('req')} className="w-full flex items-center gap-3 bg-[#f2f1ed] rounded-2xl px-4 py-4 text-lg font-extrabold text-start active:scale-95 transition">🔍 {t('searchBar')}</button></div>
+        <div className="overflow-y-auto px-3 mt-1">{list.length===0&&<p className="text-center text-gray-500 py-6">{t('noCraft')}</p>}{list.map(c=>
+          <button key={c.id} onClick={()=>setView({k:'profile',c})} className="w-full flex items-center gap-3 py-3 text-start">
+            <img src={c.photo} className="w-11 h-11 rounded-full object-cover"/>
+            <div className="flex-1 min-w-0"><div className="font-extrabold truncate">{nm(c.name)} {c.ver?'✔':''}</div><div className="flex items-center gap-2 text-sm"><span className="bg-gl text-gd font-bold rounded-full px-2 py-0.5 whitespace-nowrap">{CRAFTS.find(x=>x.id===c.craft).ic} {t('c_'+c.craft)}</span><span className="text-gray-500 whitespace-nowrap"><span className="text-o">★</span> {c.rating} ({c.nrev})</span></div></div>
+            <span className="text-gray-500 font-bold">{c.dist} {t('km')}</span></button>)}</div>
+      </div></>); }
+  else if(role==='client' && tab==='req') body = (
+    <div className="space-y-3">
+      <button onClick={()=>setTab('new')} className="font-bold text-g">← {t('back')}</button>
+      <Card className="space-y-3">
+        <div className="font-extrabold">{t('craft')}</div>
+        <div className="grid grid-cols-4 gap-2">{CRAFTS.map(c=><button key={c.id} onClick={()=>setReq({...req,craft:c.id})} className={`rounded-2xl py-3 text-center text-xs font-bold transition ${req.craft===c.id?'bg-g text-white scale-105':'bg-gl text-gd'}`}><div className="text-2xl">{c.ic}</div>{t('c_'+c.id)}</button>)}</div>
+        <div className="font-extrabold">{t('desc')}</div>
+        <textarea value={req.desc} onChange={e=>setReq({...req,desc:e.target.value})} placeholder={t('descPh')} className="w-full border rounded-2xl p-3 h-24"/>
+        <div className="font-extrabold">{t('photos')}</div>
+        <div className="flex gap-2 flex-wrap">{req.photos.map((p,i)=><img key={i} src={p} className="w-16 h-16 rounded-xl object-cover"/>)}
+          <label className="w-16 h-16 rounded-xl border-2 border-dashed border-g text-g flex items-center justify-center text-2xl cursor-pointer">＋<input type="file" accept="image/*" multiple hidden onChange={e=>setReq({...req,photos:[...req.photos,...upl(e)]})}/></label></div>
+        <div className="font-extrabold">{t('price')}</div>
+        <div className="flex items-center gap-2 bg-ol rounded-2xl p-2"><button onClick={()=>setReq({...req,price:Math.max(30,req.price-10)})} className="w-12 h-12 rounded-xl bg-white text-2xl font-bold">−</button>
+          <input type="number" value={req.price} onChange={e=>setReq({...req,price:+e.target.value})} className="flex-1 min-w-0 text-center text-3xl font-extrabold bg-transparent text-o outline-none"/><span className="font-bold text-o">{t('mad')}</span>
+          <button onClick={()=>setReq({...req,price:req.price+10})} className="w-12 h-12 rounded-xl bg-white text-2xl font-bold">＋</button></div>
+        <div className="grid grid-cols-2 gap-2">{['now','sched'].map(w=><button key={w} onClick={()=>setReq({...req,when:w})} className={`rounded-2xl py-3 font-bold ${req.when===w?'bg-g text-white':'bg-gray-100'}`}>{w==='now'?'⚡ ':'📅 '}{t(w)}</button>)}</div>
+        {req.when==='sched' && <input type="datetime-local" className="w-full border rounded-2xl p-3"/>}
+        <label className="flex items-start gap-3 bg-gl rounded-2xl p-3"><input type="checkbox" checked={req.inspect} onChange={e=>setReq({...req,inspect:e.target.checked})} className="w-6 h-6 accent-green-700 mt-1"/><span><b>🔍 {t('inspect')}</b><br/><span className="text-xs text-gray-600">{t('inspectHint')}</span></span></label>
+        <Btn c="o" disabled={!req.desc.trim()} onClick={()=>needPhone(sendReq)}>{t('send')}</Btn>
+      </Card></div>);
+  else if(role==='client' && tab==='offers') body = !sent ? <Card className="text-center text-gray-500 py-10">{t('noReq')}</Card> : (
+    <div className="space-y-3">
+      <Card className="bg-ol"><b>{CRAFTS.find(c=>c.id===req.craft).ic} {t('c_'+req.craft)}</b> · <span className="text-o font-extrabold">{req.price} {t('mad')}</span><p className="text-sm text-gray-600">{req.desc}</p></Card>
+      {offers.length===0 && <div className="text-center text-gray-500 py-6"><div className="text-4xl animate-bounce">⏳</div>{t('waiting')}</div>}
+      {offers.map(o=><Card key={o.c.id}>
+        <div className="flex gap-3 items-center cursor-pointer" onClick={()=>setView({k:'profile',c:o.c})}>
+          <img src={o.c.photo} className="w-16 h-16 rounded-full object-cover"/>
+          <div className="flex-1 min-w-0"><div className="font-extrabold truncate">{nm(o.c.name)} {o.c.ver?'✔':''}</div><div className="text-sm"><Stars v={o.c.rating} size="text-sm"/> {o.c.rating} <span className="text-gray-500">({o.c.nrev})</span></div><div className="text-xs text-gray-500">📍 {o.c.dist} {t('km')}</div></div>
+          <div className="text-center"><div className="text-2xl font-extrabold text-o">{o.price}</div><div className="text-xs">{t('mad')}</div></div></div>
+        {o.insp && <div className="text-xs bg-gl text-gd rounded-xl p-2 mt-2">🔍 {t('inspPrice')}: {o.insp} {t('mad')}</div>}
+        <div className="grid grid-cols-2 gap-2 mt-3"><Btn onClick={()=>accept(o)}>{t('accept')}</Btn><Btn c="x" onClick={()=>{ if(sb&&o.id) sb.rpc('decline_offer',{p_offer_id:o.id}); setOffers(x=>x.filter(y=>y!==o)); }}>{t('decline')}</Btn></div></Card>)}
+    </div>);
+  else if(role==='client' && tab==='chat' && sb && conv && (acc?acc.c.real:pre&&pre.real)) { const cc_=acc?acc.c:pre; body = <Chat conv={conv} me={sess?.user.id} title={nm(cc_.name)} photo={cc_.photo} phone={cc_.phone} sub={acc?acc.price+' '+t('mad'):null} say={say}
+      footer={acc&&<Btn c="o" className="mt-2" onClick={doneJob}>{t('done')}</Btn>}/>; }
+  else if(role==='client' && tab==='chat') body = !(acc||pre) ? <Card className="text-center text-gray-500 py-10">{t('noChat')}</Card> : (
+    <div className="flex flex-col h-full">
+      <Card className="flex items-center gap-3 !p-3 mb-2"><img src={(acc?acc.c:pre).photo} onClick={()=>setView({k:'profile',c:acc?acc.c:pre})} className="w-12 h-12 rounded-full object-cover"/><div className="flex-1"><b>{nm((acc?acc.c:pre).name)}</b>{acc&&<div className="text-xs text-o font-bold">{acc.price} {t('mad')}</div>}</div>
+        <a href="tel:+212600000000" className="bg-g text-white rounded-full px-4 py-2 font-bold">📞 {t('call')}</a></Card>
+      <div className="flex-1 space-y-2 overflow-y-auto">{msgs.map((m,i)=><div key={i} className={`flex ${m.me?'justify-start':'justify-end'} pop`}><div className={`max-w-[75%] rounded-2xl px-4 py-2 ${m.me?'bg-g text-white':'bg-white'}`}>{m.t}</div></div>)}</div>
+      <div className="flex gap-2 mt-2"><input value={txt} onChange={e=>setTxt(e.target.value)} onKeyDown={e=>e.key==='Enter'&&sendMsg()} placeholder={t('typeMsg')} className="flex-1 min-w-0 border rounded-2xl px-4 py-3 bg-white"/><button onClick={sendMsg} className="bg-g text-white rounded-2xl px-5 text-xl">➤</button></div>
+      {acc && <Btn c="o" className="mt-2" onClick={()=>setView({k:'rate'})}>{t('done')}</Btn>}</div>);
+  else if(role==='craft' && tab==='feed') body = !(sb?isActive(cRow):sub.on) ? (
+    <Card className="text-center space-y-3 py-8"><div className="text-5xl">🔒</div><p className="font-bold">{t('locked')}</p><Btn c="o" onClick={()=>setTab('sub')}>{t('sub')}</Btn></Card>) : (
+    <div className="space-y-3"><div className="text-sm font-bold text-g bg-gl rounded-2xl p-3">{t('visible')}</div>
+      <MapView list={CM.slice(0,6)} height={140}/>
+      {(sb?rq:REQS).map(r=><Card key={r.id}>
+        <div className="flex justify-between"><b>{CRAFTS.find(c=>c.id===r.craft).ic} {t('c_'+r.craft)} · {nm(r.who)}</b><span className="text-xs text-gray-500">📍 {r.dist} {t('km')}</span></div>
+        <p className="text-gray-700 my-2">{nm(r.desc)}</p><img src={wk(r.ph,r.ph)} className="rounded-2xl h-28 w-full object-cover"/>
+        <div className="my-2">{t('clientPrice')}: <span className="text-2xl font-extrabold text-o">{r.price}</span> {t('mad')}</div>
+        {rs[r.id] ? <div className="text-center font-bold text-g bg-gl rounded-2xl p-3">{rs[r.id]}</div> : <>
+          <Btn onClick={()=>sendOffer(r,r.price)}>{t('acceptPrice')}</Btn>
+          <div className="flex gap-2 mt-2"><input type="number" placeholder={t('propose')} value={prop[r.id]||''} onChange={e=>setProp({...prop,[r.id]:e.target.value})} className="flex-1 min-w-0 border rounded-2xl px-3"/>
+            <button disabled={!prop[r.id]} onClick={()=>sendOffer(r,prop[r.id])} className="bg-o text-white font-bold rounded-2xl px-5 py-3 disabled:opacity-40">{t('sendOffer')}</button></div></>}
+      </Card>)}</div>);
+  else if(role==='craft' && tab==='sub') body = (
+    <div className="space-y-3">
+      <Card className="text-center bg-gradient-to-br from-g to-gd !text-white"><div className="text-5xl font-extrabold">30 <span className="text-xl">{t('perMonth')}</span></div><div className="inline-block bg-o rounded-full px-4 py-1 mt-2 font-bold">{t('free')}</div></Card>
+      {sub.on ? <Card className="text-center space-y-2"><div className="text-green-700 font-extrabold text-lg">✔ {t('active')}</div><div>{t('expires')} <b>{fmt(sub.exp)}</b></div><Btn c="x" onClick={()=>setSub({...sub,on:false})}>{t('stop')}</Btn></Card> :
+      <Card className="space-y-3"><div className="font-extrabold">{t('payWith')}</div>
+        {[['card','💳'],['cih','🏦'],['cash','🟠'],['waf','🟡']].map(([k,i])=><button key={k} onClick={()=>setPay(k)} className={`w-full flex items-center gap-3 rounded-2xl p-3 border-2 font-bold transition ${pay===k?'border-g bg-gl':'border-gray-100'}`}><span className="text-2xl">{i}</span>{t(k)}<span className="ms-auto">{pay===k?'●':'○'}</span></button>)}
+        <Btn c="o" onClick={activate}>{sub.used?t('payNow'):t('startFree')}</Btn></Card>}
+    </div>);
+  else if(role==='craft' && tab==='me') body = (
+    <div className="space-y-3"><Card className="text-center"><img src={av(5)} className="w-24 h-24 rounded-full mx-auto object-cover"/><h2 className="font-extrabold text-lg mt-2">{rf.name}</h2><span className="text-o font-bold">★ {t('newB')}</span></Card>
+      <Card className="space-y-2"><div className="font-extrabold">{t('craft')}</div>
+        <select value={me.craft} onChange={e=>setMe({...me,craft:e.target.value})} className="w-full border rounded-2xl p-3 bg-white">{CRAFTS.map(c=><option key={c.id} value={c.id}>{c.ic} {t('c_'+c.id)}</option>)}</select>
+        <div className="font-extrabold">{t('bio')}</div><textarea value={me.bio} onChange={e=>setMe({...me,bio:e.target.value})} className="w-full border rounded-2xl p-3 h-24"/>
+        <div className="font-extrabold">{t('gallery')}</div><div className="grid grid-cols-3 gap-2">{me.work.map((w,i)=><img key={i} src={w} className="rounded-xl h-20 w-full object-cover"/>)}
+          <label className="rounded-xl h-20 border-2 border-dashed border-g text-g flex items-center justify-center text-3xl cursor-pointer">＋<input type="file" accept="image/*" multiple hidden onChange={e=>setMe({...me,work:[...me.work,...upl(e)]})}/></label></div>
+        <Btn onClick={()=>say(t('save')+' ✔')}>{t('save')}</Btn></Card>
+      <Card><h3 className="font-extrabold mb-1">{t('reviewsT')}</h3><p className="text-sm text-gray-500">{t('noRev')}</p></Card></div>);
+
+  return (
+    <Shell lang={lang} setLang={setLang} onMenu={()=>setOpen(true)} bare={home}>
+      <main key={tab+(view?.k||'')} className={`flex-1 ${home?'relative overflow-hidden':'overflow-y-auto p-4'} ${(tab==='chat'&&!view)||(tab==='chats'&&cconv)?'flex flex-col':''}`}>{body}</main>
+      {showPriv && <div className="absolute inset-0 z-[3000] bg-white overflow-y-auto p-5 pop"><button onClick={()=>{setShowPriv(false);if(location.hash==='#privacy')history.replaceState(null,'',location.pathname);}} className="font-bold text-g mb-3">← {t('back')}</button>
+        <h1 className="text-2xl font-extrabold mb-3">سياسة الخصوصية</h1>{PRIVACY.map(([h,b])=><div key={h} className="mb-4"><h3 className="font-extrabold">{h}</h3><p className="text-gray-600">{b}</p></div>)}</div>}
+      {ask && <div className="absolute inset-0 z-[3000] bg-black/50 flex items-end"><div className="bg-white rounded-t-3xl p-5 w-full space-y-3 pop"><b className="text-lg">{t('phoneAsk')}</b><p className="text-sm text-gray-500">{t('phoneWhy')}</p>
+        <input type="tel" value={pv} onChange={e=>setPv(e.target.value)} placeholder="06XXXXXXXX" className="w-full border rounded-2xl p-3 text-lg"/>
+        <Btn disabled={!phoneOk(pv)} onClick={()=>{const cb=ask,v=np(pv);setCphone(v);setAsk(null);cb(v);}}>{t('cont')}</Btn><Btn c="x" onClick={()=>setAsk(null)}>{t('cancel')}</Btn></div></div>}
+      {toast && <div className="absolute bottom-8 inset-x-6 bg-gray-900 text-white text-center rounded-2xl py-3 pop z-[1000]">{toast}</div>}
+      <div className={`absolute inset-0 z-[2000] ${open?'':'pointer-events-none'}`}>
+        <div onClick={()=>setOpen(false)} className={`absolute inset-0 bg-black/50 transition-opacity duration-300 ${open?'opacity-100':'opacity-0'}`}/>
+        <aside className="absolute inset-y-0 start-0 w-4/5 bg-white flex flex-col transition-transform duration-300" style={{transform:open?'none':`translateX(${lang==='ar'?'100%':'-100%'})`}}>
+          <div onClick={()=>go(role==='client'?'cprofile':'me')} className="flex items-center gap-3 p-5 border-b cursor-pointer"><img src={person.p} className="w-14 h-14 rounded-full object-cover"/>
+            <div className="flex-1 min-w-0"><b className="text-lg block truncate">{person.n}</b><span className="text-o">★</span> <span className="text-sm text-gray-600">{person.r}</span></div><span className="text-xl">{lang==='ar'?'‹':'›'}</span></div>
+          <div className="flex-1 overflow-y-auto py-2">{items.map(([k,i,l])=>{const on=tab===k||(l==='current'&&(tab==='offers'||tab==='chat'));return(
+            <button key={l} onClick={()=>go(k)} className={`w-full flex items-center gap-4 px-5 py-4 text-lg font-bold text-start ${on?'bg-[#f2f1ed]':''}`}><span className="text-2xl w-8 text-center">{i}</span>{t(l)}
+              {l==='current'&&offers.length>0&&<span className="bg-o text-white text-xs rounded-full px-2 ms-auto">{offers.length}</span>}</button>);})}</div>
+          <div className="p-5 border-t"><Btn c="o" onClick={flip}>{role==='client'?'🔧 '+t(sb?(cRow?'modeCraft':'craftLogin'):reg?'modeCraft':'becomeCraft'):'🏠 '+t('modeClient')}</Btn><Social/></div>
+        </aside></div>
+    </Shell>);
+}
+
+function Shell({children,lang,setLang,onMenu,bare}) {
+  return (
+    <div className="max-w-md mx-auto h-screen flex flex-col bg-[#f6faf7] relative overflow-hidden shadow-2xl" style={{height:'100dvh'}}>
+      {!bare&&<header className="flex items-center justify-between px-4 py-3 bg-white border-b z-[1000]">
+        <div className="flex items-center gap-3">{onMenu&&<button onClick={onMenu} aria-label="menu" className="text-2xl w-10 h-10 rounded-xl bg-gl text-gd">☰</button>}<b className="text-g text-lg font-extrabold">🛠️ {lang==='ar'?'صنايعي':'Sanaï3i'}</b></div>
+        <div className="flex gap-2 items-center">
+          <button onClick={()=>setLang(lang==='ar'?'fr':'ar')} className="text-xs bg-gl text-gd font-bold rounded-full px-3 py-1.5">{lang==='ar'?'FR':'عربي'}</button></div>
+      </header>}{children}</div>);
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
